@@ -737,7 +737,7 @@ function GetInvolvedPage() {
             {/* right section */}
 
             <div
-              className="w-full rounded-[16.97px] px-[32px] py-[24px] lg:h-[349.5838928222656px] lg:w-[430px] lg:flex-none lg:-ml-4"
+              className="w-full rounded-[16.97px] px-[32px] py-[24px] lg:min-h-[349.5838928222656px] lg:w-[430px] lg:flex-none lg:-ml-4"
               style={{
                 background: "#FFFFFF",
                 border: "1px solid #1118271A",
@@ -745,7 +745,7 @@ function GetInvolvedPage() {
               }}
             >
               <form
-                className="flex w-full flex-col gap-[16.97px] lg:min-h-[301.5838928222656px] lg:w-[366px]"
+                className="flex h-full w-full flex-col gap-[16.97px] lg:min-h-[301.5838928222656px] lg:w-[366px]"
                 onSubmit={onRequestCity}
               >
                 <label className="block">
