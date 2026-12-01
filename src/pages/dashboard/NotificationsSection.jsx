@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { portal } from "../../api/portal";
 import { apiRequest } from "../../api/client";
@@ -69,6 +69,79 @@ function PushToggle() {
   );
 }
 
+// Custom-styled "how often" dropdown (div-based, not a native <select>) so it
+// matches the site's look instead of the browser's own menu styling.
+function FrequencyDropdown({ id, value, options, disabled, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocClick = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const current = options.find((o) => o.key === value) || options[0];
+
+  return (
+    <div ref={rootRef} id={id} className="relative inline-block w-[128px] text-left">
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-disabled={disabled}
+        onClick={() => !disabled && setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
+        className={`flex h-[32px] items-center justify-between gap-2 rounded-[8px] border px-2.5 text-[12px] transition-colors ${
+          disabled
+            ? "cursor-not-allowed border-[#E5E7EB] bg-[#F9FAFB] text-[#9CA3AF]"
+            : "cursor-pointer border-[#E5E7EB] bg-white text-[#111827] hover:border-[#D1D5DB]"
+        } ${open ? "border-[#E51C23] ring-1 ring-[#E51C23]/20" : ""}`}
+      >
+        <span className="truncate">{current?.label}</span>
+        <svg width="10" height="6" viewBox="0 0 10 6" fill="none" className={`shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`}>
+          <path d="M1 1l4 4 4-4" stroke={disabled ? "#D1D5DB" : "#6B7280"} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+      {open && !disabled && (
+        <div role="listbox" className="absolute left-0 top-[38px] z-20 w-full overflow-hidden rounded-[10px] border border-[#E5E7EB] bg-white py-1 shadow-[0_8px_24px_-8px_rgba(17,24,39,0.25)]">
+          {options.map((o) => (
+            <div
+              key={o.key}
+              role="option"
+              aria-selected={o.key === value}
+              onClick={() => {
+                onChange(o.key);
+                setOpen(false);
+              }}
+              className={`cursor-pointer px-3 py-2 text-[12px] transition-colors ${
+                o.key === value ? "bg-[#FEF2F2] font-semibold text-[#E51C23]" : "text-[#374151] hover:bg-[#F9FAFB]"
+              }`}
+            >
+              {o.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Which topics are pushed and the quiet hours (saved to the account). The
 // list below always keeps every notification - this only controls push.
 function PushPreferences() {
@@ -128,9 +201,13 @@ function PushPreferences() {
                     <td className="py-2 pr-3 font-semibold text-[#111827]">{c.label}</td>
                     <td className="py-2 pr-3"><input id={`nc-${c.key}`} type="checkbox" checked={!c.muted} onChange={(e) => saveCategory(c.key, { muted: !e.target.checked })} className="h-4 w-4 accent-[#E51C23]" /></td>
                     <td className="py-2 pr-3">
-                      <select id={`nf-${c.key}`} disabled={c.muted} value={c.frequency} onChange={(e) => saveCategory(c.key, { frequency: e.target.value })} className="h-[32px] rounded-[8px] border border-[#E5E7EB] px-2 text-[12px] text-[#111827]">
-                        {(prefs.frequencies || []).map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                      </select>
+                      <FrequencyDropdown
+                        id={`nf-${c.key}`}
+                        value={c.frequency}
+                        disabled={c.muted}
+                        options={prefs.frequencies || []}
+                        onChange={(key) => saveCategory(c.key, { frequency: key })}
+                      />
                     </td>
                     {(prefs.channels || []).map((ch) => (
                       <td key={ch.key} className="py-2 pr-3"><input id={`nch-${c.key}-${ch.key}`} type="checkbox" disabled={c.muted} checked={!!c.channels[ch.key]} onChange={(e) => saveCategory(c.key, { channels: { [ch.key]: e.target.checked } })} className="h-4 w-4 accent-[#E51C23]" /></td>
