@@ -36,7 +36,7 @@ function priceInput(listing) {
 
 // Posting a property has a lot of fields - split across a few short steps
 // instead of one long scrolling form, with a progress bar on top.
-const LISTING_STEPS = ["Basics", "Location", "Details", "Finish"];
+const LISTING_STEPS = ["Basics", "Location", "Specs", "Description", "Finish"];
 
 function Stepper({ step, steps }) {
   return (
@@ -101,6 +101,7 @@ function ListingForm({ existing, onSaved, onCancel }) {
   const stepValid = [
     form.title.trim().length >= 5 && !!form.propertyType && Number(form.price) > 0,
     !!form.city.trim() && !!form.locality.trim(),
+    true,
     true,
     true,
   ];
@@ -248,47 +249,48 @@ function ListingForm({ existing, onSaved, onCancel }) {
       )}
 
       {step === 2 && (
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CoreField k="areaSqft" label="Built-up area (sq.ft)" className={labelClass}>
-              <input type="number" min="1" value={form.areaSqft} onChange={set("areaSqft")} className={inputClass} />
-            </CoreField>
-            <CoreField k="bedrooms" label="Bedrooms" className={labelClass}>
-              <input type="number" min="0" max="20" value={form.bedrooms} onChange={set("bedrooms")} className={inputClass} />
-            </CoreField>
-            <CoreField k="bathrooms" label="Bathrooms" className={labelClass}>
-              <input type="number" min="0" max="20" value={form.bathrooms} onChange={set("bathrooms")} className={inputClass} />
-            </CoreField>
-            <CoreField k="furnishing" label="Furnishing" className={labelClass}>
-              <select value={form.furnishing} onChange={set("furnishing")} className={inputClass}>
-                <option value="">-</option>
-                {FURNISHING.map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
-            </CoreField>
-            <CoreField k="floorNumber" label="Floor" className={labelClass}>
-              <input type="number" min="0" value={form.floorNumber} onChange={set("floorNumber")} className={inputClass} />
-            </CoreField>
-            <CoreField k="totalFloors" label="Total floors" className={labelClass}>
-              <input type="number" min="0" value={form.totalFloors} onChange={set("totalFloors")} className={inputClass} />
-            </CoreField>
-            <CoreField k="possessionStatus" label="Possession" className={labelClass}>
-              <select value={form.possessionStatus} onChange={set("possessionStatus")} className={inputClass}>
-                <option value="">-</option>
-                {POSSESSION.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </CoreField>
-          </div>
-          <CoreField k="description" label="Description" className={labelClass}>
-            <textarea rows={4} value={form.description} onChange={set("description")} placeholder="What makes it a great home - layout, light, amenities, neighbourhood" className={`${inputClass} h-auto py-2`} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CoreField k="areaSqft" label="Built-up area (sq.ft)" className={labelClass}>
+            <input type="number" min="1" value={form.areaSqft} onChange={set("areaSqft")} className={inputClass} />
+          </CoreField>
+          <CoreField k="bedrooms" label="Bedrooms" className={labelClass}>
+            <input type="number" min="0" max="20" value={form.bedrooms} onChange={set("bedrooms")} className={inputClass} />
+          </CoreField>
+          <CoreField k="bathrooms" label="Bathrooms" className={labelClass}>
+            <input type="number" min="0" max="20" value={form.bathrooms} onChange={set("bathrooms")} className={inputClass} />
+          </CoreField>
+          <CoreField k="furnishing" label="Furnishing" className={labelClass}>
+            <select value={form.furnishing} onChange={set("furnishing")} className={inputClass}>
+              <option value="">-</option>
+              {FURNISHING.map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          </CoreField>
+          <CoreField k="floorNumber" label="Floor" className={labelClass}>
+            <input type="number" min="0" value={form.floorNumber} onChange={set("floorNumber")} className={inputClass} />
+          </CoreField>
+          <CoreField k="totalFloors" label="Total floors" className={labelClass}>
+            <input type="number" min="0" value={form.totalFloors} onChange={set("totalFloors")} className={inputClass} />
+          </CoreField>
+          <CoreField k="possessionStatus" label="Possession" className={labelClass}>
+            <select value={form.possessionStatus} onChange={set("possessionStatus")} className={inputClass}>
+              <option value="">-</option>
+              {POSSESSION.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
           </CoreField>
         </div>
       )}
 
       {step === 3 && (
+        <CoreField k="description" label="Description" className={labelClass}>
+          <textarea rows={8} value={form.description} onChange={set("description")} placeholder="What makes it a great home - layout, light, amenities, neighbourhood" className={`${inputClass} h-auto py-2`} />
+        </CoreField>
+      )}
+
+      {step === 4 && (
         <div className="flex flex-col gap-4">
           {form.transactionType === "rent" && !editing && (
             <label className="flex items-center gap-2 text-[14px] text-[#374151]">
