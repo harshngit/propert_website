@@ -58,9 +58,20 @@ export function CoreField({ k, label, className, children, as: Tag = "label" }) 
     if (c.relabelled) text = `${c.label}${/\*\s*$/.test(String(label)) ? " *" : ""}`;
     if (c.required && !c.locked && typeof text === "string" && !/\*\s*$/.test(text)) text = `${text} *`;
   }
+  // A trailing "*" means required - render it as a clear red mark rather than
+  // plain text, so compulsory fields are obvious at a glance.
+  const renderedText =
+    typeof text === "string" && /\*\s*$/.test(text) ? (
+      <>
+        {text.replace(/\*\s*$/, "").trimEnd()}
+        <span className="text-[#E51C23]"> *</span>
+      </>
+    ) : (
+      text
+    );
   const el = (
     <Tag className={className} style={c && c.order !== null && c.order !== undefined ? { order: c.order } : undefined}>
-      {text}
+      {renderedText}
       {children}
       {c?.helpText && <span className="mt-1 block text-[11px] font-normal text-[#6B7280]">{c.helpText}</span>}
     </Tag>

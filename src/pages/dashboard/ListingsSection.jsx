@@ -34,6 +34,32 @@ function priceInput(listing) {
   return listing.transaction_type === "rent" ? String(v) : String(Number((v / 1e5).toFixed(2)));
 }
 
+// Posting a property has a lot of fields - split across a few short steps
+// instead of one long scrolling form, with a progress bar on top.
+const LISTING_STEPS = ["Basics", "Location", "Details", "Finish"];
+
+function Stepper({ step, steps }) {
+  return (
+    <div className="mb-5 flex items-start">
+      {steps.map((label, i) => (
+        <React.Fragment key={label}>
+          <div className="flex flex-col items-center gap-1">
+            <div
+              className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
+                i < step ? "bg-[#E51C23] text-white" : i === step ? "border-2 border-[#E51C23] text-[#E51C23]" : "border border-[#E5E7EB] text-[#9CA3AF]"
+              }`}
+            >
+              {i < step ? "✓" : i + 1}
+            </div>
+            <span className={`whitespace-nowrap text-[11px] font-semibold ${i <= step ? "text-[#E51C23]" : "text-[#9CA3AF]"}`}>{label}</span>
+          </div>
+          {i < steps.length - 1 && <div className={`mx-2 mt-[12px] h-[2px] flex-1 ${i < step ? "bg-[#E51C23]" : "bg-[#E5E7EB]"}`} />}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 function ListingForm({ existing, onSaved, onCancel }) {
   const { accessToken } = useAuth();
   const editing = !!existing;
@@ -70,6 +96,16 @@ function ListingForm({ existing, onSaved, onCancel }) {
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState(null);
+  const [step, setStep] = useState(0);
+  const lastStep = LISTING_STEPS.length - 1;
+  const stepValid = [
+    form.title.trim().length >= 5 && !!form.propertyType && Number(form.price) > 0,
+    !!form.city.trim() && !!form.locality.trim(),
+    true,
+    true,
+  ];
+  const goNext = () => setStep((s) => Math.min(s + 1, lastStep));
+  const goBack = () => setStep((s) => Math.max(s - 1, 0));
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
   const useMyLocation = () => {
@@ -138,153 +174,183 @@ function ListingForm({ existing, onSaved, onCancel }) {
   return (
     <CoreFieldsProvider entityType="property">
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <Stepper step={step} steps={LISTING_STEPS} />
       {editing && existing.status === "approved" && (
         <Notice tone="amber">Saving changes sends your listing back for a quick review before the update goes live.</Notice>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        {[
-          { value: "sell", label: "Sell" },
-          { value: "rent", label: "Rent out" },
-        ].map((o) => (
-          <button
-            type="button"
-            key={o.value}
-            onClick={() => setForm((f) => ({ ...f, transactionType: o.value, price: "" }))}
-            className={`h-[42px] rounded-[12px] border text-[14px] font-bold ${
-              form.transactionType === o.value ? "border-[#E51C23] bg-[#FEF2F2] text-[#E51C23]" : "border-[#E5E7EB] text-[#374151]"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CoreField k="title" label="Title *" className={`${labelClass} sm:col-span-2`}>
-          <input required minLength={5} maxLength={200} value={form.title} onChange={set("title")} placeholder="e.g. 3 BHK apartment with park view" className={inputClass} />
-          <span className="mt-1 block text-[11px] font-normal text-[#9CA3AF]">Don't include phone numbers or emails - enquiries come through your representative.</span>
-        </CoreField>
-        <CoreField k="propertyType" label="Property type *" className={labelClass}>
-          <select value={form.propertyType} onChange={set("propertyType")} className={inputClass}>
-            {PROPERTY_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </CoreField>
-        <CoreField k="price" label={form.transactionType === "rent" ? "Monthly rent (₹) *" : "Expected price (₹ Lakh) *"} className={labelClass}>
-          <input required type="number" min="0" step="0.01" value={form.price} onChange={set("price")} placeholder={form.transactionType === "rent" ? "e.g. 45000" : "e.g. 150"} className={inputClass} />
-          {form.price && <span className="mt-1 block text-[11px] font-normal text-[#6B7280]">= {formatINR(form.transactionType === "rent" ? form.price : Number(form.price) * 1e5)}</span>}
-        </CoreField>
-        <CoreField k="city" label="City *" className={labelClass}>
-          <input required list="listing-cities" value={form.city} onChange={set("city")} className={inputClass} />
-          <datalist id="listing-cities">
-            <CityOptions />
-          </datalist>
-        </CoreField>
-        <CoreField k="locality" label="Locality / sector *" className={labelClass}>
-          <input required value={form.locality} onChange={set("locality")} placeholder="e.g. Sector 56" className={inputClass} />
-        </CoreField>
-        <CoreField k="address" label="Full address (private - never shown publicly)" className={`${labelClass} sm:col-span-2`}>
-          <input value={form.address} onChange={set("address")} placeholder="Flat / house no., society, street" className={inputClass} />
-        </CoreField>
-        <CoreField k="areaSqft" label="Built-up area (sq.ft)" className={labelClass}>
-          <input type="number" min="1" value={form.areaSqft} onChange={set("areaSqft")} className={inputClass} />
-        </CoreField>
-        <CoreField k="bedrooms" label="Bedrooms" className={labelClass}>
-          <input type="number" min="0" max="20" value={form.bedrooms} onChange={set("bedrooms")} className={inputClass} />
-        </CoreField>
-        <CoreField k="bathrooms" label="Bathrooms" className={labelClass}>
-          <input type="number" min="0" max="20" value={form.bathrooms} onChange={set("bathrooms")} className={inputClass} />
-        </CoreField>
-        <CoreField k="furnishing" label="Furnishing" className={labelClass}>
-          <select value={form.furnishing} onChange={set("furnishing")} className={inputClass}>
-            <option value="">-</option>
-            {FURNISHING.map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-        </CoreField>
-        <CoreField k="floorNumber" label="Floor" className={labelClass}>
-          <input type="number" min="0" value={form.floorNumber} onChange={set("floorNumber")} className={inputClass} />
-        </CoreField>
-        <CoreField k="totalFloors" label="Total floors" className={labelClass}>
-          <input type="number" min="0" value={form.totalFloors} onChange={set("totalFloors")} className={inputClass} />
-        </CoreField>
-        <CoreField k="possessionStatus" label="Possession" className={labelClass}>
-          <select value={form.possessionStatus} onChange={set("possessionStatus")} className={inputClass}>
-            <option value="">-</option>
-            {POSSESSION.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </CoreField>
-        <div className={labelClass}>
-          Map location
-          <div className="mt-1 flex items-center gap-2">
-            <button type="button" onClick={useMyLocation} disabled={locating} className={secondaryButton}>
-              {locating ? "Locating…" : form.latitude ? "Update location" : "Use my current location"}
-            </button>
-            {form.latitude && <span className="text-[12px] font-normal text-emerald-700">✓ Pinned</span>}
-          </div>
-          <span className="mt-1 block text-[11px] font-normal text-[#9CA3AF]">Use this while you're at the property.</span>
-        </div>
-      </div>
-      <CoreField k="description" label="Description" className={labelClass}>
-        <textarea rows={4} value={form.description} onChange={set("description")} placeholder="What makes it a great home - layout, light, amenities, neighbourhood" className={`${inputClass} h-auto py-2`} />
-      </CoreField>
-      {form.transactionType === "rent" && !editing && (
-        <label className="flex items-center gap-2 text-[14px] text-[#374151]">
-          <input type="checkbox" checked={form.pg} onChange={set("pg")} className="h-4 w-4 accent-[#E51C23]" />
-          This is a PG / co-living space
-        </label>
-      )}
-      {form.transactionType === "sell" && !editing && (
-        <div className="rounded-[14px] border border-[#E5E7EB] p-4">
-          <p className="text-[14px] font-bold text-[#111827]">Need a quick or time-bound sale? (optional)</p>
-          <p className="mt-1 text-[12px] text-[#6B7280]">
-            Tagged sales are offered as Special Situation Properties to our verified investors and brokers - often the fastest route to a
-            serious buyer. Your identity and contact stay private.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+
+      {step === 0 && (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2">
             {[
-              ["urgent_sale", "Urgent sale"],
-              ["time_bound_sale", "Time-bound sale"],
-              ["investor_exit", "Investor exit"],
-              ["financial_distress", "Financial restructuring"],
-            ].map(([value, label]) => {
-              const on = situationTags.includes(value);
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setSituationTags((t) => (on ? t.filter((x) => x !== value) : [...t, value]))}
-                  className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${on ? "border-[#E51C23] bg-[#FEF2F2] text-[#E51C23]" : "border-[#E5E7EB] text-[#374151]"}`}
-                >
-                  {label}
-                </button>
-              );
-            })}
+              { value: "sell", label: "Sell" },
+              { value: "rent", label: "Rent out" },
+            ].map((o) => (
+              <button
+                type="button"
+                key={o.value}
+                onClick={() => setForm((f) => ({ ...f, transactionType: o.value, price: "" }))}
+                className={`h-[42px] rounded-[12px] border text-[14px] font-bold ${
+                  form.transactionType === o.value ? "border-[#E51C23] bg-[#FEF2F2] text-[#E51C23]" : "border-[#E5E7EB] text-[#374151]"
+                }`}
+              >
+                {o.label}
+              </button>
+            ))}
           </div>
-          {situationTags.length > 0 && (
-            <label className={`${labelClass} mt-3`}>
-              Your estimate of its market value (₹ Lakh)
-              <input type="number" min="0" step="0.01" value={marketValueLakh} onChange={(e) => setMarketValueLakh(e.target.value)} placeholder="Helps show buyers the discount" className={inputClass} />
+          <CoreField k="title" label="Title *" className={labelClass}>
+            <input required minLength={5} maxLength={200} value={form.title} onChange={set("title")} placeholder="e.g. 3 BHK apartment with park view" className={inputClass} />
+            <span className="mt-1 block text-[11px] font-normal text-[#9CA3AF]">Don't include phone numbers or emails - enquiries come through your representative.</span>
+          </CoreField>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CoreField k="propertyType" label="Property type *" className={labelClass}>
+              <select value={form.propertyType} onChange={set("propertyType")} className={inputClass}>
+                {PROPERTY_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </CoreField>
+            <CoreField k="price" label={form.transactionType === "rent" ? "Monthly rent (₹) *" : "Expected price (₹ Lakh) *"} className={labelClass}>
+              <input required type="number" min="0" step="0.01" value={form.price} onChange={set("price")} placeholder={form.transactionType === "rent" ? "e.g. 45000" : "e.g. 150"} className={inputClass} />
+              {form.price && <span className="mt-1 block text-[11px] font-normal text-[#6B7280]">= {formatINR(form.transactionType === "rent" ? form.price : Number(form.price) * 1e5)}</span>}
+            </CoreField>
+          </div>
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CoreField k="city" label="City *" className={labelClass}>
+            <input required list="listing-cities" value={form.city} onChange={set("city")} className={inputClass} />
+            <datalist id="listing-cities">
+              <CityOptions />
+            </datalist>
+          </CoreField>
+          <CoreField k="locality" label="Locality / sector *" className={labelClass}>
+            <input required value={form.locality} onChange={set("locality")} placeholder="e.g. Sector 56" className={inputClass} />
+          </CoreField>
+          <CoreField k="address" label="Full address (private - never shown publicly)" className={`${labelClass} sm:col-span-2`}>
+            <input value={form.address} onChange={set("address")} placeholder="Flat / house no., society, street" className={inputClass} />
+          </CoreField>
+          <div className={`${labelClass} sm:col-span-2`}>
+            Map location
+            <div className="mt-1 flex items-center gap-2">
+              <button type="button" onClick={useMyLocation} disabled={locating} className={secondaryButton}>
+                {locating ? "Locating…" : form.latitude ? "Update location" : "Use my current location"}
+              </button>
+              {form.latitude && <span className="text-[12px] font-normal text-emerald-700">✓ Pinned</span>}
+            </div>
+            <span className="mt-1 block text-[11px] font-normal text-[#9CA3AF]">Use this while you're at the property.</span>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CoreField k="areaSqft" label="Built-up area (sq.ft)" className={labelClass}>
+              <input type="number" min="1" value={form.areaSqft} onChange={set("areaSqft")} className={inputClass} />
+            </CoreField>
+            <CoreField k="bedrooms" label="Bedrooms" className={labelClass}>
+              <input type="number" min="0" max="20" value={form.bedrooms} onChange={set("bedrooms")} className={inputClass} />
+            </CoreField>
+            <CoreField k="bathrooms" label="Bathrooms" className={labelClass}>
+              <input type="number" min="0" max="20" value={form.bathrooms} onChange={set("bathrooms")} className={inputClass} />
+            </CoreField>
+            <CoreField k="furnishing" label="Furnishing" className={labelClass}>
+              <select value={form.furnishing} onChange={set("furnishing")} className={inputClass}>
+                <option value="">-</option>
+                {FURNISHING.map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </CoreField>
+            <CoreField k="floorNumber" label="Floor" className={labelClass}>
+              <input type="number" min="0" value={form.floorNumber} onChange={set("floorNumber")} className={inputClass} />
+            </CoreField>
+            <CoreField k="totalFloors" label="Total floors" className={labelClass}>
+              <input type="number" min="0" value={form.totalFloors} onChange={set("totalFloors")} className={inputClass} />
+            </CoreField>
+            <CoreField k="possessionStatus" label="Possession" className={labelClass}>
+              <select value={form.possessionStatus} onChange={set("possessionStatus")} className={inputClass}>
+                <option value="">-</option>
+                {POSSESSION.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </CoreField>
+          </div>
+          <CoreField k="description" label="Description" className={labelClass}>
+            <textarea rows={4} value={form.description} onChange={set("description")} placeholder="What makes it a great home - layout, light, amenities, neighbourhood" className={`${inputClass} h-auto py-2`} />
+          </CoreField>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="flex flex-col gap-4">
+          {form.transactionType === "rent" && !editing && (
+            <label className="flex items-center gap-2 text-[14px] text-[#374151]">
+              <input type="checkbox" checked={form.pg} onChange={set("pg")} className="h-4 w-4 accent-[#E51C23]" />
+              This is a PG / co-living space
             </label>
           )}
+          {form.transactionType === "sell" && !editing && (
+            <div className="rounded-[14px] border border-[#E5E7EB] p-4">
+              <p className="text-[14px] font-bold text-[#111827]">Need a quick or time-bound sale? (optional)</p>
+              <p className="mt-1 text-[12px] text-[#6B7280]">
+                Tagged sales are offered as Special Situation Properties to our verified investors and brokers - often the fastest route to a
+                serious buyer. Your identity and contact stay private.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  ["urgent_sale", "Urgent sale"],
+                  ["time_bound_sale", "Time-bound sale"],
+                  ["investor_exit", "Investor exit"],
+                  ["financial_distress", "Financial restructuring"],
+                ].map(([value, label]) => {
+                  const on = situationTags.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setSituationTags((t) => (on ? t.filter((x) => x !== value) : [...t, value]))}
+                      className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${on ? "border-[#E51C23] bg-[#FEF2F2] text-[#E51C23]" : "border-[#E5E7EB] text-[#374151]"}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {situationTags.length > 0 && (
+                <label className={`${labelClass} mt-3`}>
+                  Your estimate of its market value (₹ Lakh)
+                  <input type="number" min="0" step="0.01" value={marketValueLakh} onChange={(e) => setMarketValueLakh(e.target.value)} placeholder="Helps show buyers the discount" className={inputClass} />
+                </label>
+              )}
+            </div>
+          )}
+          {!editing && <FeeConsent kind="listing" accessToken={accessToken} value={mandate} onChange={setMandate} />}
+          <DynamicFields entityType="property" city={form.city} core={form} values={custom} onChange={setCustom} />
+          {error && <Notice tone="red">{error}</Notice>}
         </div>
       )}
-      {!editing && <FeeConsent kind="listing" accessToken={accessToken} value={mandate} onChange={setMandate} />}
-      <DynamicFields entityType="property" city={form.city} core={form} values={custom} onChange={setCustom} />
-      {error && <Notice tone="red">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={saving || (!editing && !mandate.ready)} className={primaryButton}>
-          {saving ? "Saving…" : editing ? "Save changes" : "Submit for approval"}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3F4F6] pt-4">
+        <button type="button" onClick={step === 0 ? onCancel : goBack} className={secondaryButton}>
+          {step === 0 ? "Cancel" : "Back"}
         </button>
-        <button type="button" onClick={onCancel} className={secondaryButton}>
-          Cancel
-        </button>
+        {step < lastStep ? (
+          <button type="button" disabled={!stepValid[step]} onClick={goNext} className={primaryButton}>
+            Next
+          </button>
+        ) : (
+          <button type="submit" disabled={saving || (!editing && !mandate.ready)} className={primaryButton}>
+            {saving ? "Saving…" : editing ? "Save changes" : "Submit for approval"}
+          </button>
+        )}
       </div>
     </form>
     </CoreFieldsProvider>
