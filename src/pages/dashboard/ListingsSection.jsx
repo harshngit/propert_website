@@ -451,10 +451,25 @@ function ListingsSection({ reloadProfile }) {
   const [enquiriesFor, setEnquiriesFor] = useState(null);
   const [busy, setBusy] = useState(null);
   const formOpen = params.get("new") === "1";
+  const enquiriesParam = params.get("enquiries");
 
   useEffect(() => {
     if (formOpen) setNotice(null);
   }, [formOpen]);
+
+  // Deep link from a WhatsApp / notification "View enquiries" button:
+  // /dashboard/listings?enquiries=<propertyId> opens straight to that
+  // listing's enquiries once the list has loaded.
+  useEffect(() => {
+    if (!enquiriesParam || !data) return;
+    const listing = data.find((l) => l.id === enquiriesParam);
+    if (listing) setEnquiriesFor(listing);
+  }, [enquiriesParam, data]);
+
+  const closeEnquiries = () => {
+    setEnquiriesFor(null);
+    if (enquiriesParam) setParams({}, { replace: true });
+  };
 
   const openEdit = async (listing) => {
     setBusy(listing.id);
@@ -667,7 +682,7 @@ function ListingsSection({ reloadProfile }) {
           />
         )}
       </Modal>
-      <Modal open={!!enquiriesFor} title={enquiriesFor ? `Enquiries - ${enquiriesFor.title}` : ""} onClose={() => setEnquiriesFor(null)}>
+      <Modal open={!!enquiriesFor} title={enquiriesFor ? `Enquiries - ${enquiriesFor.title}` : ""} onClose={closeEnquiries}>
         {enquiriesFor && <ListingEnquiries listing={enquiriesFor} />}
       </Modal>
     </div>
